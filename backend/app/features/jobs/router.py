@@ -8,6 +8,7 @@ from app.features.jobs.schemas import (
 )
 
 from typing import Annotated
+from uuid import UUID
 
 from app.features.jobs.parser import JDParserService
 from app.integrations.ai_provider import (
@@ -17,19 +18,31 @@ from app.integrations.ai_provider import (
 )
 
 from app.features.jobs.repository import (
+    JobRepository,
     JobRepositoryError,
     JobRepositoryUnavailableError,
+    PostgresJobRepository,
     UnconfiguredJobRepository,
 )
 from app.features.jobs.save_service import JobSaveService
+from app.integrations.database import get_database
 
 router = APIRouter(tags=["jobs"])
 
 def get_jd_parser_service() -> JDParserService:
     return JDParserService(UnconfiguredJobAIProvider())
 
-def get_job_save_service() -> JobSaveService:
-    return JobSaveService(UnconfiguredJobRepository())
+def get_job_repository() -> JobRepository:
+    database = get_database()
+    if database is None:
+        return UnconfiguredJobRepository()
+    return PostgresJobRepository(database.sessions)
+
+
+def get_job_save_service(
+    repository: Annotated[JobRepository, Depends(get_job_repository)],
+) -> JobSaveService:
+    return JobSaveService(repository)
 
 
 @router.post(
@@ -79,3 +92,31 @@ async def save_jd(
         raise HTTPException(
             status_code=500, detail="Job persistence failed."
         ) from exc
+
+
+@router.get(
+    "/jobs/{job_id}",
+    response_model=SavedJobResponse,
+    responses={
+        404: {"description": "Job not found"},
+        500: {"description": "Job retrieval failed"},
+        503: {"description": "Job repository unavailable"},
+    },
+)
+async def get_job(
+    job_id: UUID,
+    repository: Annotated[JobRepository, Depends(get_job_repository)],
+) -> SavedJobResponse:
+    try:
+        record = await repository.get_by_id(job_id)
+    except JobRepositoryUnavailableError as exc:
+        raise HTTPException(
+            status_code=503, detail="Job repository is unavailable."
+        ) from exc
+    except JobRepositoryError as exc:
+        raise HTTPException(
+            status_code=500, detail="Job retrieval failed."
+        ) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return record
