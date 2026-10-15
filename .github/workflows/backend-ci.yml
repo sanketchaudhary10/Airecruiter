@@ -47,3 +47,8 @@ jobs:
 
       - name: Run tests
         run: python -B -m pytest -p no:cacheprovider -m "${{ matrix.marker }}"
+
+      - name: Show PostgreSQL startup logs
+        if: failure() && matrix.suite == 'integration'
+        run: |
+          find /tmp/pytest-of-* -type f -name server.log -print -exec cat {} \;
