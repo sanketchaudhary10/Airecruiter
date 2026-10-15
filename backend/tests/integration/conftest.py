@@ -70,7 +70,10 @@ def postgres_cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[URL]:
     try:
         _run([
             control, "-D", str(data), "-l", str(directory / "server.log"),
-            "-w", "-t", "60", "start", "-o", f"-h 127.0.0.1 -p {port} -F",
+            # All clients use TCP. Disable sockets so Linux package defaults do
+            # not require write access to /var/run/postgresql (Windows-safe).
+            "-w", "-t", "60", "start", "-o",
+            f"-h 127.0.0.1 -p {port} -F -c unix_socket_directories=",
         ])
         yield URL.create(
             "postgresql+psycopg", username="job1_test",

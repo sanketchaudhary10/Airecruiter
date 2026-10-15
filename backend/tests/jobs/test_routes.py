@@ -113,6 +113,30 @@ def test_parse_without_configured_provider(client: TestClient) -> None:
     response = client.post("/ai-parser", json={"raw_jd": "Hiring Python developers."})
     assert response.status_code == 503
 
+
+@pytest.mark.parametrize(
+    "post, error, expected_status",
+    [
+        (" ", None, 502),
+        ({"text": "Hiring"}, None, 502),
+        (None, TimeoutError("Private diagnostic"), 503),
+        (None, AIProviderUnavailableError("Private diagnostic"), 503),
+        (None, InvalidAIResponseError("Private diagnostic"), 502),
+    ],
+)
+def test_post_generation_failure_returns_no_partial_parse(
+    client: TestClient, provider: AsyncMock,
+    post: object, error: Exception | None, expected_status: int,
+) -> None:
+    provider.generate_linkedin_post.return_value = post
+    provider.generate_linkedin_post.side_effect = error
+    response = client.post("/ai-parser", json={"raw_jd": "Hiring Python developers."})
+    assert response.status_code == expected_status
+    assert set(response.json()) == {"detail"}
+    assert "Private diagnostic" not in response.text
+    provider.extract_job.assert_awaited_once()
+    provider.generate_linkedin_post.assert_awaited_once()
+
 @pytest.mark.parametrize(
     "error, expected_status",
     [

@@ -1,6 +1,7 @@
 import asyncio
 import socket
 from datetime import datetime
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,14 +13,67 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, inspect, select, text
 
 from app.core.config import Settings, get_settings
+from app.features.jobs.parser import JDParserService
 from app.features.jobs.repository import JobRepositoryError, PostgresJobRepository
+from app.features.jobs.router import get_jd_parser_service, get_job_repository
 from app.features.jobs.schemas import SaveJDRequest
 from app.features.jobs.table import jobs, metadata
+from app.integrations.ai_provider import JobAIProvider
 from app.integrations.database import Database, get_database
 from app.main import app
 
 
 pytestmark = pytest.mark.integration
+
+
+def test_api_parse_save_retrieve_with_mocked_ai(
+    database: Database, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = AsyncMock(spec=JobAIProvider)
+    provider.extract_job.return_value = {
+        "title": "Python Developer",
+        "skillset": {"required": ["Python"], "preferred": ["FastAPI"]},
+        "requirements": {
+            "experience": {"min_years": 2, "max_years": 5, "text": "2-5 years"},
+        },
+    }
+    provider.generate_linkedin_post.return_value = (
+        "Hiring a Python Developer. Required: Python. "
+        "Preferred: FastAPI. Experience: 2-5 years."
+    )
+    raw_input = {
+        "raw_jd": "Python Developer. Python required; FastAPI preferred. 2-5 years.",
+    }
+    monkeypatch.setitem(
+        app.dependency_overrides, get_jd_parser_service,
+        lambda: JDParserService(provider),
+    )
+    monkeypatch.setitem(
+        app.dependency_overrides, get_job_repository,
+        lambda: PostgresJobRepository(database.sessions),
+    )
+    with TestClient(app) as client:
+        parsed = client.post("/ai-parser", json=raw_input)
+        assert parsed.status_code == 200
+        # Parsing is independent of persistence and must not write a job.
+        with database.engine.connect() as connection:
+            assert connection.scalar(select(func.count()).select_from(jobs)) == 0
+        saved = client.post("/save-jd-db", json=parsed.json())
+        assert saved.status_code == 201
+        record = saved.json()
+        retrieved = client.get(f"/jobs/{record['id']}")
+        assert retrieved.status_code == 200
+        assert retrieved.json() == record
+    assert {key: record[key] for key in parsed.json()} == parsed.json()
+    assert record["raw_input"]["raw_jd"] == raw_input["raw_jd"]
+    assert record["job"]["company"] is None
+    assert record["job"]["location"] is None
+    assert record["s3_key"] is None
+    with database.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(jobs)) == 1
+        assert connection.scalar(text("SHOW unix_socket_directories")) == ""
+    provider.extract_job.assert_awaited_once()
+    provider.generate_linkedin_post.assert_awaited_once()
 
 
 @pytest.fixture

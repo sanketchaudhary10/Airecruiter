@@ -1,0 +1,88 @@
+[
+  {
+    "id": "incomplete-jd",
+    "input": {"raw_jd": "Hiring a developer."},
+    "expected_job": {"title": "Developer"},
+    "post": "We're hiring a Developer. Express your interest to learn more.",
+    "post_contains": ["Developer"],
+    "post_excludes": ["Remote", "degree", "years", "salary"]
+  },
+  {
+    "id": "skills-without-categories",
+    "input": {"skills": ["Python", "PostgreSQL"]},
+    "expected_job": {"metadata": {"unclassified_skills": ["Python", "PostgreSQL"]}},
+    "post": "Hiring for an opportunity involving Python and PostgreSQL. Express your interest.",
+    "post_contains": ["Python", "PostgreSQL"],
+    "post_excludes": ["Required", "mandatory", "Senior", "years"]
+  },
+  {
+    "id": "required-preferred-and-range",
+    "input": {
+      "raw_jd": "Backend Engineer. Python and SQL required. FastAPI preferred. 2-5 years of backend experience.",
+      "company": "Example Labs",
+      "location": "Chicago (hybrid)"
+    },
+    "expected_job": {
+      "title": "Backend Engineer",
+      "company": "Example Labs",
+      "location": "Chicago (hybrid)",
+      "skillset": {"required": ["Python", "SQL"], "preferred": ["FastAPI"]},
+      "requirements": {"experience": {"min_years": 2, "max_years": 5, "text": "2-5 years of backend experience"}}
+    },
+    "post": "Example Labs is hiring a Backend Engineer in Chicago (hybrid).\nRequired: Python, SQL.\nPreferred: FastAPI.\nExperience: 2-5 years of backend experience.",
+    "post_contains": ["Example Labs", "Chicago (hybrid)", "Required: Python, SQL", "Preferred: FastAPI", "2-5 years"],
+    "post_excludes": ["Remote", "degree", "Required: FastAPI", "salary"]
+  },
+  {
+    "id": "minimum-only",
+    "input": {"raw_jd": "Data Engineer. At least 3 years of experience. Spark preferred."},
+    "expected_job": {
+      "title": "Data Engineer",
+      "skillset": {"preferred": ["Spark"]},
+      "requirements": {"experience": {"min_years": 3, "text": "At least 3 years of experience"}}
+    },
+    "post": "Hiring a Data Engineer.\nExperience: at least 3 years.\nPreferred: Spark.",
+    "post_contains": ["at least 3 years", "Preferred: Spark"],
+    "post_excludes": ["Required: Spark", "3-5", "degree"]
+  },
+  {
+    "id": "maximum-only",
+    "input": {"raw_jd": "QA Engineer. Up to 2 years of experience."},
+    "expected_job": {
+      "title": "QA Engineer",
+      "requirements": {"experience": {"max_years": 2, "text": "Up to 2 years of experience"}}
+    },
+    "post": "Hiring a QA Engineer. Experience: up to 2 years. Express your interest.",
+    "post_contains": ["QA Engineer", "up to 2 years"],
+    "post_excludes": ["at least", "2+", "degree"]
+  },
+  {
+    "id": "fractional-range-and-qualification",
+    "input": {
+      "raw_jd": "Research Engineer. 1.5-3 years of experience.",
+      "requirements": ["MSc in computer science", "Available for quarterly onsite meetings"]
+    },
+    "expected_job": {
+      "title": "Research Engineer",
+      "requirements": {
+        "experience": {"min_years": 1.5, "max_years": 3, "text": "1.5-3 years of experience"},
+        "qualifications": ["MSc in computer science"],
+        "other_requirements": ["Available for quarterly onsite meetings"]
+      }
+    },
+    "post": "Hiring a Research Engineer.\nExperience: 1.5-3 years.\nQualification: MSc in computer science.\nAvailable for quarterly onsite meetings.",
+    "post_contains": ["1.5-3 years", "MSc in computer science", "quarterly onsite meetings"],
+    "post_excludes": ["PhD", "3+", "Remote"]
+  },
+  {
+    "id": "zero-experience",
+    "input": {"raw_jd": "Engineering Intern. No prior experience required."},
+    "expected_job": {
+      "title": "Engineering Intern",
+      "requirements": {"experience": {"min_years": 0, "text": "No prior experience required"}}
+    },
+    "post": "Hiring an Engineering Intern. No prior experience required. Express your interest.",
+    "post_contains": ["Engineering Intern", "No prior experience required"],
+    "post_excludes": ["1+", "Senior", "degree"]
+  }
+]

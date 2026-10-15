@@ -21,6 +21,27 @@ def test_valid_post_is_trimmed() -> None:
     provider.generate_linkedin_post.assert_awaited_once_with(job)
 
 
+def test_provider_cannot_mutate_validated_job() -> None:
+    provider = AsyncMock(spec=JobAIProvider)
+    job = StructuredJob.model_validate({
+        "title": "Developer", "skillset": {"preferred": ["Python"]},
+        "metadata": {"source": {"note": "Supplied facts"}},
+    })
+    original = job.model_copy(deep=True)
+
+    async def mutate_source(source: StructuredJob) -> str:
+        source.title = "Invented title"
+        source.skillset.required.append("PhD")
+        source.metadata["source"]["note"] = "Invented facts"
+        return "Hiring a Developer. Python preferred."
+
+    provider.generate_linkedin_post.side_effect = mutate_source
+    result = asyncio.run(LinkedInPostService(provider).generate(job))
+    assert result == "Hiring a Developer. Python preferred."
+    assert job == original
+    assert provider.generate_linkedin_post.await_args.args[0] is not job
+
+
 @pytest.mark.parametrize("post", ["", "   ", None, 123, b"Hiring"])
 def test_invalid_post_is_rejected(post: object) -> None:
     provider = AsyncMock(spec=JobAIProvider)

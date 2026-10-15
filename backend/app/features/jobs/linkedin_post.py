@@ -17,7 +17,9 @@ class LinkedInPostService:
 
     async def generate(self, job: StructuredJob) -> str:
         try:
-            post = await self._provider.generate_linkedin_post(job)
+            # Provider code must not change the validated extraction returned
+            # to the caller or subsequently saved to the database.
+            post = await self._provider.generate_linkedin_post(job.model_copy(deep=True))
         except TimeoutError as exc:
             raise AIProviderUnavailableError(
                 "LinkedIn post generation timed out."
