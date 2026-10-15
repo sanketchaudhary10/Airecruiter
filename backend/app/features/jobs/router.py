@@ -14,7 +14,7 @@ from app.features.jobs.parser import JDParserService
 from app.integrations.ai_provider import (
     AIProviderError,
     AIProviderUnavailableError,
-    UnconfiguredJobAIProvider,
+    get_job_ai_provider,
 )
 
 from app.features.jobs.repository import (
@@ -30,7 +30,7 @@ from app.integrations.database import get_database
 router = APIRouter(tags=["jobs"])
 
 def get_jd_parser_service() -> JDParserService:
-    return JDParserService(UnconfiguredJobAIProvider())
+    return JDParserService(get_job_ai_provider())
 
 def get_job_repository() -> JobRepository:
     database = get_database()

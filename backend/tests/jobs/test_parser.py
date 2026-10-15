@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
+from pydantic import JsonValue
 
 from app.features.jobs.parser import JDParserService
 from app.features.jobs.schemas import ParseJDRequest
@@ -36,6 +37,12 @@ def test_successful_parse() -> None:
         {"title": " "},
         {"unexpected": True},
         {"requirements": {"experience": {"min_years": -1}}},
+        {"requirements": {"experience": {"min_years": 5, "max_years": 2}}},
+        {"requirements": {"experience": {"min_years": "3"}}},
+        {"requirements": {"experience": {"max_years": float("inf")}}},
+        {"requirements": {"qualifications": [" "]}},
+        {"skillset": {"required": "Python"}},
+        {"skillset": {"preferred": [" "]}},
     ],
 )
 def test_invalid_extraction_stops_pipeline(extracted: object) -> None:
@@ -45,6 +52,25 @@ def test_invalid_extraction_stops_pipeline(extracted: object) -> None:
     with pytest.raises(InvalidAIResponseError):
         asyncio.run(JDParserService(provider).parse(request))
     provider.generate_linkedin_post.assert_not_awaited()
+
+
+def test_extraction_cannot_mutate_original_input() -> None:
+    provider = AsyncMock(spec=JobAIProvider)
+    request = ParseJDRequest(raw_jd="Python preferred.", skills=["Python"])
+    original = request.model_copy(deep=True)
+
+    async def mutate_input(source: ParseJDRequest) -> dict[str, JsonValue]:
+        source.raw_jd = "Invented requirements"
+        source.skills.append("PhD")
+        return {"skillset": {"preferred": ["Python"]}}
+
+    provider.extract_job.side_effect = mutate_input
+    provider.generate_linkedin_post.return_value = "Hiring. Python preferred."
+    result = asyncio.run(JDParserService(provider).parse(request))
+    assert request == original
+    assert result.raw_input == original
+    assert result.job.skillset.required == []
+    assert result.job.skillset.preferred == ["Python"]
 
 
 def test_extraction_timeout_stops_pipeline() -> None:

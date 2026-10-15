@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +21,29 @@ class Settings(BaseSettings):
     database_max_overflow: int = Field(default=10, ge=0)
     database_pool_timeout: float = Field(default=10, gt=0, allow_inf_nan=False)
     database_connect_timeout: int = Field(default=5, ge=1)
+
+    ai_provider: Literal["unconfigured", "openai"] = "unconfigured"
+    ai_model: str | None = None
+    openai_api_key: SecretStr | None = None
+    ai_timeout_seconds: float = Field(default=60, gt=0, allow_inf_nan=False)
+    ai_max_output_tokens: int = Field(default=4096, ge=1)
+
+    @field_validator("ai_model", mode="before")
+    @classmethod
+    def normalize_ai_model(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("openai_api_key")
+    @classmethod
+    def normalize_openai_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        key = value.get_secret_value().strip()
+        if any(character.isspace() for character in key):
+            raise ValueError("OPENAI_API_KEY must not contain whitespace.")
+        return SecretStr(key) if key else None
 
     @field_validator("database_url", mode="before")
     @classmethod
