@@ -1,0 +1,31 @@
+from pydantic import TypeAdapter, ValidationError
+
+from app.features.jobs.schemas import NonEmptyText, StructuredJob
+from app.integrations.ai_provider import (
+    AIProviderUnavailableError,
+    InvalidAIResponseError,
+    JobAIProvider,
+)
+
+
+_post_text_adapter = TypeAdapter(NonEmptyText)
+
+
+class LinkedInPostService:
+    def __init__(self, provider: JobAIProvider) -> None:
+        self._provider = provider
+
+    async def generate(self, job: StructuredJob) -> str:
+        try:
+            post = await self._provider.generate_linkedin_post(job)
+        except TimeoutError as exc:
+            raise AIProviderUnavailableError(
+                "LinkedIn post generation timed out."
+            ) from exc
+
+        try:
+            return _post_text_adapter.validate_python(post, strict=True)
+        except ValidationError as exc:
+            raise InvalidAIResponseError(
+                "The AI provider returned invalid LinkedIn post content."
+            ) from exc
