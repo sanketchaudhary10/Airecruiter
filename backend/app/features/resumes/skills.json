@@ -1,0 +1,387 @@
+{
+  "technical": {
+    "Python": [
+      "python"
+    ],
+    "Java": [
+      "java"
+    ],
+    "JavaScript": [
+      "javascript"
+    ],
+    "TypeScript": [
+      "typescript"
+    ],
+    "C++": [
+      "c++"
+    ],
+    "C#": [
+      "c#"
+    ],
+    ".NET": [
+      ".net",
+      "dotnet"
+    ],
+    "SQL": [
+      "sql"
+    ],
+    "HTML": [
+      "html",
+      "html5"
+    ],
+    "CSS": [
+      "css",
+      "css3"
+    ],
+    "Ruby": [
+      "ruby"
+    ],
+    "Rust": [
+      "rust"
+    ],
+    "Go": [
+      "golang",
+      "go language"
+    ],
+    "R": [
+      "r programming",
+      "basics of r"
+    ],
+    "PHP": [
+      "php"
+    ],
+    "Swift": [
+      "swift"
+    ],
+    "Kotlin": [
+      "kotlin"
+    ],
+    "AWS": [
+      "aws",
+      "amazon web services"
+    ],
+    "Azure": [
+      "azure",
+      "microsoft azure"
+    ],
+    "Google Cloud": [
+      "google cloud",
+      "gcp"
+    ],
+    "Docker": [
+      "docker"
+    ],
+    "Kubernetes": [
+      "kubernetes",
+      "k8s"
+    ],
+    "Terraform": [
+      "terraform"
+    ],
+    "Linux": [
+      "linux"
+    ],
+    "Git": [
+      "git"
+    ],
+    "CI/CD": [
+      "ci/cd",
+      "continuous integration"
+    ],
+    "Django": [
+      "django"
+    ],
+    "FastAPI": [
+      "fastapi"
+    ],
+    "Flask": [
+      "flask"
+    ],
+    "Spring": [
+      "spring boot",
+      "spring framework"
+    ],
+    "React": [
+      "react",
+      "reactjs",
+      "react.js"
+    ],
+    "Angular": [
+      "angular"
+    ],
+    "Vue": [
+      "vue.js",
+      "vuejs"
+    ],
+    "Node.js": [
+      "node.js",
+      "nodejs"
+    ],
+    "REST APIs": [
+      "rest api",
+      "rest apis",
+      "restful",
+      "restful apis"
+    ],
+    "GraphQL": [
+      "graphql"
+    ],
+    "PostgreSQL": [
+      "postgresql",
+      "postgres"
+    ],
+    "MySQL": [
+      "mysql"
+    ],
+    "MongoDB": [
+      "mongodb"
+    ],
+    "Redis": [
+      "redis"
+    ],
+    "Elasticsearch": [
+      "elasticsearch"
+    ],
+    "Kafka": [
+      "kafka"
+    ],
+    "Spark": [
+      "apache spark",
+      "pyspark",
+      "spark"
+    ],
+    "Machine Learning": [
+      "machine learning"
+    ],
+    "Deep Learning": [
+      "deep learning"
+    ],
+    "NLP": [
+      "natural language processing",
+      "nlp"
+    ],
+    "PyTorch": [
+      "pytorch"
+    ],
+    "TensorFlow": [
+      "tensorflow"
+    ],
+    "Pandas": [
+      "pandas"
+    ],
+    "NumPy": [
+      "numpy"
+    ],
+    "Scikit-learn": [
+      "scikit-learn",
+      "sklearn"
+    ],
+    "Data Analysis": [
+      "data analysis",
+      "data analytics"
+    ],
+    "Power BI": [
+      "power bi",
+      "powerbi"
+    ],
+    "Tableau": [
+      "tableau"
+    ],
+    "Excel": [
+      "excel",
+      "microsoft excel"
+    ],
+    "Azure ML": [
+      "azure ml",
+      "azureml",
+      "azure machine learning"
+    ],
+    "GitHub Actions": [
+      "github actions"
+    ],
+    "C": [
+      "c language"
+    ],
+    "Pytest": [
+      "pytest"
+    ],
+    "Prompt Engineering": [
+      "prompt engineering"
+    ],
+    "Dart": [
+      "Dart"
+    ],
+    "Redux": [
+      "Redux"
+    ],
+    "Jest": [
+      "Jest"
+    ],
+    "Enzyme": [
+      "Enzyme"
+    ],
+    "Jira": [
+      "Jira"
+    ],
+    "Confluence": [
+      "Confluence"
+    ],
+    "Jenkins": [
+      "Jenkins"
+    ],
+    "Selenium": [
+      "Selenium"
+    ],
+    "Firebase": [
+      "Firebase"
+    ],
+    "Jinja2": [
+      "Jinja2"
+    ],
+    "D3.js": [
+      "D3.js"
+    ],
+    "WebSocket": [
+      "WebSocket"
+    ],
+    "Socket.io": [
+      "Socket.io"
+    ],
+    "Django REST Framework": [
+      "Django REST Framework"
+    ]
+  },
+  "business": {
+    "B2B Sales": [
+      "b2b sales",
+      "business-to-business sales"
+    ],
+    "SaaS": [
+      "saas",
+      "software as a service"
+    ],
+    "Enterprise Sales": [
+      "enterprise sales"
+    ],
+    "Account Management": [
+      "account management"
+    ],
+    "Business Development": [
+      "business development"
+    ],
+    "Lead Generation": [
+      "lead generation"
+    ],
+    "Salesforce": [
+      "salesforce"
+    ],
+    "HubSpot": [
+      "hubspot"
+    ],
+    "CRM": [
+      "crm",
+      "customer relationship management"
+    ],
+    "Negotiation": [
+      "negotiation"
+    ],
+    "Customer Success": [
+      "customer success"
+    ],
+    "Project Management": [
+      "project management"
+    ],
+    "Product Management": [
+      "product management"
+    ],
+    "Agile": [
+      "Agile Methodology",
+      "agile"
+    ],
+    "Scrum": [
+      "scrum"
+    ],
+    "Budgeting": [
+      "budgeting"
+    ],
+    "Forecasting": [
+      "forecasting"
+    ],
+    "Financial Analysis": [
+      "financial analysis"
+    ],
+    "Accounting": [
+      "accounting"
+    ],
+    "QuickBooks": [
+      "quickbooks"
+    ],
+    "Digital Marketing": [
+      "digital marketing"
+    ],
+    "SEO": [
+      "seo",
+      "search engine optimization"
+    ],
+    "Content Marketing": [
+      "content marketing"
+    ],
+    "Google Analytics": [
+      "google analytics"
+    ],
+    "Communication": [
+      "communication"
+    ],
+    "Leadership": [
+      "leadership"
+    ],
+    "Stakeholder Management": [
+      "stakeholder management"
+    ]
+  },
+  "recruiting": {
+    "Talent Acquisition": [
+      "talent acquisition"
+    ],
+    "Recruiting": [
+      "recruiting",
+      "recruitment"
+    ],
+    "Candidate Sourcing": [
+      "candidate sourcing",
+      "talent sourcing"
+    ],
+    "Interviewing": [
+      "interviewing",
+      "conducting interviews"
+    ],
+    "Full-cycle Recruiting": [
+      "full-cycle recruiting",
+      "full cycle recruiting",
+      "end-to-end recruitment"
+    ],
+    "ATS": [
+      "ats",
+      "applicant tracking system"
+    ],
+    "Greenhouse": [
+      "greenhouse"
+    ],
+    "Lever": [
+      "lever ats"
+    ],
+    "Workday": [
+      "workday"
+    ],
+    "Boolean Search": [
+      "boolean search",
+      "boolean sourcing"
+    ],
+    "LinkedIn Recruiter": [
+      "linkedin recruiter"
+    ],
+    "Onboarding": [
+      "onboarding"
+    ]
+  }
+}

@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    resume_data_dir: str = "resume_data"
+
     database_url: SecretStr | None = None
     database_pool_size: int = Field(default=5, ge=1)
     database_max_overflow: int = Field(default=10, ge=0)
