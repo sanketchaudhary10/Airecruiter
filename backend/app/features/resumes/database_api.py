@@ -1,11 +1,9 @@
 """Backend-only candidate/resume persistence endpoints, separate from the local UI."""
 from secrets import compare_digest
 from uuid import UUID
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.concurrency import run_in_threadpool
-from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.integrations.database import get_database
 from .api import check_body_size
@@ -54,7 +52,7 @@ def create_database_router(*, store=None):
 
     @router.post('/resumes', response_model=DatabaseUploadResponse,
                  responses={201: {'model': DatabaseUploadResponse}})
-    async def save_resume(file: UploadFile = File(...),
+    async def save_resume(response: Response, file: UploadFile = File(...),
                           candidate_email_override: str | None = Form(None, alias='candidate_email'),
                           repository=Depends(get_resume_repository)):
         """Save a complete parser JSON version. Retry of same candidate/file returns 200.
@@ -70,8 +68,9 @@ def create_database_router(*, store=None):
             email = candidate_email(record, candidate_email_override)
             record = await run_in_threadpool(save_local, record, data)
             saved, created = await run_in_threadpool(repository.save, record, email)
-            return JSONResponse(status_code=201 if created else 200,
-                                content=jsonable_encoder({'created': created, 'resume': saved}))
+            # Use the declared response model, just like GET, including timestamps.
+            response.status_code = 201 if created else 200
+            return {'created': created, 'resume': saved}
         except ResumeDatabaseUnavailable:
             raise HTTPException(503, 'Resume database is unavailable; retry after checking configuration and migrations.') from None
         except StoreBusy:

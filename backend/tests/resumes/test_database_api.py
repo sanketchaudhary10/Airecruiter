@@ -1,5 +1,6 @@
 from uuid import uuid4
 from unittest.mock import Mock
+from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 from app.main import create_app
@@ -24,6 +25,13 @@ def client(tmp_path, monkeypatch):
 AUTH = {'Authorization': 'Bearer test-backend-token'}
 
 
+def saved_row():
+    record = parse_document(SAMPLE, 'resume.txt')
+    return dict(id=uuid4(), candidate_id=uuid4(), file_sha256=record.source.sha256,
+                original_filename='resume.txt', document=record.model_dump(mode='json'),
+                created_at=datetime(2026, 10, 16, 12, 0, tzinfo=timezone.utc))
+
+
 def test_credentials_required_and_database_unconfigured(client):
     assert client.get(f'/api/v1/database/candidates/{uuid4()}').status_code == 401
     assert client.get(f'/api/v1/database/candidates/{uuid4()}', headers=AUTH).status_code == 503
@@ -37,7 +45,7 @@ def test_disabled_without_token(client, monkeypatch):
 
 def test_upload_document_and_retry_status(client):
     repository = Mock()
-    repository.save.return_value = ({'id': uuid4(), 'candidate_id': uuid4()}, True)
+    repository.save.return_value = (saved_row(), True)
     client.app.dependency_overrides[get_resume_repository] = lambda: repository
     response = client.post('/api/v1/database/resumes', headers=AUTH, files={'file': ('resume.txt', SAMPLE)})
     assert response.status_code == 201
@@ -50,7 +58,7 @@ def test_upload_document_and_retry_status(client):
 
 def test_missing_email_requires_explicit_identity(client):
     repository = Mock()
-    repository.save.return_value = ({'id': uuid4()}, True)
+    repository.save.return_value = (saved_row(), True)
     client.app.dependency_overrides[get_resume_repository] = lambda: repository
     data = SAMPLE.replace(b'jordan.taylor@example.com', b'')
     assert client.post('/api/v1/database/resumes', headers=AUTH, files={'file': ('resume.txt', data)}).status_code == 422
@@ -84,3 +92,25 @@ def test_ambiguous_email_and_invalid_override():
         candidate_email(record)
     with pytest.raises(ValueError, match='valid'):
         candidate_email(record, 'not-an-email')
+
+
+def test_upload_and_get_use_identical_utc_serialization(client):
+    repository = Mock()
+    row = saved_row()
+    repository.save.return_value = (row, True)
+    repository.get_resume.return_value = row
+    client.app.dependency_overrides[get_resume_repository] = lambda: repository
+    first = client.post('/api/v1/database/resumes', headers=AUTH,
+                        files={'file': ('resume.txt', SAMPLE)})
+    assert first.status_code == 201
+    expected = first.json()['resume']
+    assert expected['created_at'] == '2026-10-16T12:00:00Z'
+    assert expected['document'] == row['document']
+    retrieved = client.get(f"/api/v1/database/resumes/{row['id']}", headers=AUTH)
+    assert retrieved.status_code == 200
+    assert retrieved.json() == expected
+    repository.save.return_value = (row, False)
+    duplicate = client.post('/api/v1/database/resumes', headers=AUTH,
+                            files={'file': ('resume.txt', SAMPLE)})
+    assert duplicate.status_code == 200
+    assert duplicate.json() == {'created': False, 'resume': expected}
