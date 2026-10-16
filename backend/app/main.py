@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from app.features.jobs.router import router as jobs_router
 from app.integrations.database import get_database
 from app.features.resumes.api import create_router as create_resume_router
+from app.features.resumes.database_api import create_database_router
 from app.core.config import get_settings
 
 
@@ -23,6 +24,7 @@ def create_app(*, resume_store=None) -> FastAPI:
     application = FastAPI(title="AI Recruiter API", version="0.1.0", lifespan=lifespan)
     application.include_router(jobs_router)
     application.include_router(create_resume_router(data_dir=get_settings().resume_data_dir, store=resume_store))
+    application.include_router(create_database_router(store=resume_store))
     return application
 
 

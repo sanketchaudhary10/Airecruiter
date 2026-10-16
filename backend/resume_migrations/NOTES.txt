@@ -1,0 +1,62 @@
+Candidate and resume persistence: initial milestone
+
+Only two business tables are introduced. Alembic also maintains its own
+resume_alembic_version bookkeeping table, independently of JD migrations.
+
+candidates: id, full_name, email_normalized, phone, location, created_at.
+Normalized email remains required and unique. Whitespace is trimmed and case
+is lowered by the backend. No email (or multiple extracted emails) requires an
+explicit candidate_email override; otherwise the API returns 422.
+This is an MVP lookup rule, NOT verified identity: changing email creates another
+candidate; two people sharing an email are grouped together. Do not merge by name.
+Candidate profile fields are the initial snapshot and are not automatically
+overwritten; each resume document preserves its own extracted candidate details.
+
+resumes: id, candidate_id, file_sha256, original_filename, document, created_at.
+The document is the complete ResumeRecord JSON (schema_version 1.5), including
+raw text, pages, evidence, project_records, extraction decisions, source metadata,
+parser version, warnings, and parsing status. Its id is the parser/local-record
+identifier; the enclosing database row has a separate UUID.
+No extraction fields have been renamed or removed. There is no human-review
+status in these tables. parsing.status describes extraction, not recruiter review.
+
+The unique resumes_candidate_file_unique(candidate_id, file_sha256) constraint
+and PostgreSQL ON CONFLICT handling are retained. First upload returns 201 and
+created=true. Exact retry for that candidate returns the original row with 200
+and created=false. Changed bytes produce another hash and resume version.
+Retries do not replace the saved JSON with a newer parse result.
+
+Original files remain local in RESUME_DATA_DIR. The JSON source.stored_path is
+a relative local reference, not a Supabase Storage key. Duplicate uploads reuse
+the local record without rewriting its original. Different hashes have different
+local paths even with the same submitted filename. If PostgreSQL fails after
+local saving, retain that local copy so the upload can be retried.
+There is no distributed transaction between local disk and PostgreSQL.
+
+Database endpoints: /api/v1/database/resumes (POST), /resumes/{id} (GET), and
+/candidates/{id} (GET), all under /api/v1/database. They require the backend-only
+RESUME_API_TOKEN bearer token. Existing local UI/routes are still local testing
+tools; this milestone does not provide application-wide authentication.
+
+RLS is enabled without public policies on candidates/resumes. Table privileges
+are revoked from PUBLIC and from anon/authenticated only when those roles exist.
+This runs on ordinary PostgreSQL without inventing Supabase roles. Use the
+trusted backend database role. Do not publish its credentials or the API token.
+
+Migration status checked 2026-10-16: the configured Supabase database had jobs
+and alembic_version, but no candidates, resumes, or resume_alembic_version.
+No remote migration was applied during this review. Other contributors' unknown
+databases could not be checked. If 0001_candidate_resumes is already applied
+elsewhere, do not stamp, drop tables, or assume editing this file updates them:
+ship a follow-up permission migration there. Existing compact JSON also needs
+explicit backfill from retained local full records; lost evidence cannot be
+reconstructed by merely changing an API response model.
+
+From backend, the independent migration command is:
+  python -m alembic -c resume-alembic.ini upgrade head
+Do not substitute the JD alembic.ini. Downgrade removes these tables and data.
+
+Database tests use only disposable local PostgreSQL databases and synthetic
+resumes; they do not use DATABASE_URL from backend/.env. Set PG_BIN_DIR to a
+directory containing initdb, pg_ctl and postgres, then run from backend:
+  python -m pytest tests/resumes tests/integration/test_candidate_resumes.py -q

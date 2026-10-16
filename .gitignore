@@ -21,4 +21,5 @@ htmlcov/
 resume_data/
 resume_uploads/
 resume_exports/
-/examples/resumes/
+# Local examples and test resumes (not part of dev)
+/examples/
