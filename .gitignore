@@ -17,3 +17,8 @@ __pycache__/
 .coverage
 htmlcov/
 *.egg-info/
+# Private resume uploads and generated records
+resume_data/
+resume_uploads/
+resume_exports/
+/examples/resumes/
