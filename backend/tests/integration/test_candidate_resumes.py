@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 import pytest
@@ -93,11 +94,9 @@ def test_upload_duplicate_update_retrieve_and_original_preservation(database, tm
     store = LocalResumeStore(tmp_path)
     app = create_app(resume_store=store)
     app.dependency_overrides[get_resume_repository] = lambda: PostgresResumeRepository(database.sessions)
-    monkeypatch.setenv('RESUME_API_TOKEN', 'integration-token')
-    headers = {'Authorization': 'Bearer integration-token'}
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         def upload(data):
-            return client.post('/api/v1/database/resumes', headers=headers,
+            return client.post('/api/v1/database/resumes',
                                files={'file': ('resume.txt', data)})
         first = upload(SAMPLE)
         assert first.status_code == 201
@@ -124,7 +123,7 @@ def test_upload_duplicate_update_retrieve_and_original_preservation(database, tm
             assert p.read_bytes() == contents
             assert p.stat().st_mtime_ns == mtime
         for row in (saved, newer):
-            result = client.get('/api/v1/database/resumes/' + row['id'], headers=headers)
+            result = client.get('/api/v1/database/resumes/' + row['id'])
             assert result.status_code == 200
             assert result.json() == row
         with database.engine.connect() as c:

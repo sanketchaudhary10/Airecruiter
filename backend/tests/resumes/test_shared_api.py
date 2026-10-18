@@ -1,4 +1,5 @@
 """Resume routes coexist with the shared JD API without cloud access."""
+from auth_helpers import authenticated_app
 from fastapi.testclient import TestClient
 from app.main import create_app
 from app.features.resumes.storage import LocalResumeStore
@@ -7,7 +8,7 @@ from test_resume_parser import SAMPLE
 
 def test_shared_upload_retrieve_and_jd_routes(tmp_path):
     root=tmp_path/'resumes'
-    with TestClient(create_app(resume_store=LocalResumeStore(root))) as client:
+    with TestClient(authenticated_app(create_app(resume_store=LocalResumeStore(root)))) as client:
         paths=client.get('/openapi.json').json()['paths']
         for path in ('/ai-parser','/save-jd-db','/jobs/{job_id}','/api/v1/parse'):
             assert path in paths
@@ -28,7 +29,7 @@ def test_shared_upload_retrieve_and_jd_routes(tmp_path):
 
 def test_resume_size_guard_does_not_change_jd_requests(tmp_path):
     from app.features.resumes.documents import MAX_BYTES
-    with TestClient(create_app(resume_store=LocalResumeStore(tmp_path))) as client:
+    with TestClient(authenticated_app(create_app(resume_store=LocalResumeStore(tmp_path)))) as client:
         assert client.post('/api/v1/parse',content=b'',headers={'content-length':str(MAX_BYTES+128*1024+1)}).status_code==413
         assert client.post('/ai-parser',json={}).status_code==422
 
@@ -39,7 +40,7 @@ def test_configured_resume_directory(monkeypatch, tmp_path):
     monkeypatch.setenv('RESUME_DATA_DIR',str(root))
     get_settings.cache_clear()
     try:
-        with TestClient(create_app()) as client:
+        with TestClient(authenticated_app(create_app())) as client:
             response=client.post('/api/v1/parse?persist=true',files={'file':('example.txt',SAMPLE)})
             assert response.status_code==201
             assert (root/'resumes'/(response.json()['document']['id']+'.json')).is_file()

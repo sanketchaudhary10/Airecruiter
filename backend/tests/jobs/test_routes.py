@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 from collections.abc import Iterator
 
 import pytest
@@ -29,7 +30,7 @@ from app.features.jobs.schemas import SavedJobResponse, SaveJDRequest
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
+    with TestClient(authenticated_app(app)) as test_client:
         yield test_client
 
 

@@ -34,14 +34,15 @@ local saving, retain that local copy so the upload can be retried.
 There is no distributed transaction between local disk and PostgreSQL.
 
 Database endpoints: /api/v1/database/resumes (POST), /resumes/{id} (GET), and
-/candidates/{id} (GET), all under /api/v1/database. They require the backend-only
-RESUME_API_TOKEN bearer token. Existing local UI/routes are still local testing
-tools; this milestone does not provide application-wide authentication.
+/candidates/{id} (GET), all under /api/v1/database. They require a registered
+recruiter's verified Supabase ES256 access token, as do the local resume data
+routes. The old RESUME_API_TOKEN mechanism is removed; see backend/README.md.
+Authentication does not yet provide recruiter-specific record ownership.
 
 RLS is enabled without public policies on candidates/resumes. Table privileges
 are revoked from PUBLIC and from anon/authenticated only when those roles exist.
 This runs on ordinary PostgreSQL without inventing Supabase roles. Use the
-trusted backend database role. Do not publish its credentials or the API token.
+trusted backend database role. Do not publish its credentials or user access tokens.
 
 Migration status checked 2026-10-16: the configured Supabase database had jobs
 and alembic_version, but no candidates, resumes, or resume_alembic_version.

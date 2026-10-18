@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 import asyncio
 import json
 
@@ -273,7 +274,7 @@ def test_router_uses_configured_adapter(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(module, "get_settings", settings)
     monkeypatch.setattr(module, "OpenAIJobAIProvider", factory)
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.post("/ai-parser", json={"raw_jd": "Developer. Python preferred."})
     assert response.status_code == 200
     assert response.json()["job"]["skillset"] == {"required": [], "preferred": ["Python"]}
@@ -303,7 +304,7 @@ def test_adapter_pipeline_failure_returns_no_partial_result(
 
     provider = OpenAIJobAIProvider(settings(), transport=httpx.MockTransport(handle))
     monkeypatch.setattr("app.features.jobs.router.get_job_ai_provider", lambda: provider)
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.post("/ai-parser", json={"raw_jd": "Developer."})
     assert response.status_code == expected_status
     assert set(response.json()) == {"detail"}

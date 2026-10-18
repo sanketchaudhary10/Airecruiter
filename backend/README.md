@@ -51,6 +51,63 @@ Downgrading the baseline deletes `jobs` and its records.
 
 AI parsing and S3 integrations are unchanged.
 
+## Supabase authentication and CORS
+
+Both `app.main:app` and the standalone `app.features.resumes.api:app` require
+a Supabase user access token for recruitment operations. Configure these values
+in the existing `backend/.env` (environment variables take precedence):
+
+```dotenv
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_JWT_AUDIENCE=authenticated
+CORS_ALLOWED_ORIGINS=["http://localhost:3000","https://<frontend>.vercel.app"]
+```
+
+The Supabase project must issue **ES256** tokens. FastAPI fetches only public
+keys from the configured project's `/auth/v1/.well-known/jwks.json` endpoint;
+HS256, unsigned tokens, anonymous users, and service/API credentials are rejected.
+No Supabase service-role key, JWT signing secret, passwords, or refresh tokens
+are needed by this backend. `RESUME_API_TOKEN` has been removed and is ignored.
+
+Send `Authorization: Bearer <access_token>` to the API. `GET /auth/me` on the
+shared backend returns `{"id": "<user-uuid>", "email": "<email>"}` from verified
+claims without querying the application database. The reusable
+`app.core.auth.get_current_recruiter` dependency provides that identity to routes.
+Jobs, uploads, parsing, resume/candidate retrieval, lists, and diagnostics require
+authentication, including the standalone resume API. Their payloads and storage
+behavior are unchanged.
+
+Public endpoints intentionally include `/docs`, `/openapi.json`, `/schema`,
+`/api/v1/schema`, `/resumes/health`, and the static upload page (`/resumes/ui`
+on the shared backend; `/` on standalone). Standalone `/health` is also public.
+The shared backend retains FastAPI's public `/redoc` page. The static upload
+page accepts a user access token in memory for uploads and listing; it does not
+implement login or store the token in browser storage.
+
+Missing/invalid credentials return 401 with `WWW-Authenticate: Bearer`;
+registered-account restrictions return 403 for anonymous users. Missing auth
+configuration or unavailable key verification returns 503, never open access.
+JWKS sets are cached for five minutes with bounded network timeouts and key
+rotation refresh. Unknown key IDs have the library's 30-second refresh cooldown.
+Locally verified tokens remain usable until expiration even after logout;
+immediate session revocation is not checked by this layer.
+
+CORS permits explicit configured origins, Authorization/Content-Type headers,
+and API methods, with unauthenticated browser preflight. Cookie credentials are
+disabled. An empty origin list allows no cross-origin browser access. JSON lists
+or comma-separated origins are supported; `RESUME_ALLOWED_ORIGINS` remains a
+legacy alias when `CORS_ALLOWED_ORIGINS` is unset. CORS does not replace auth.
+
+The future frontend uses Supabase for signup, email confirmation, login, password
+reset and session refresh, then attaches its current access token to FastAPI
+requests. Those frontend flows, project/email configuration, and recruiter record
+ownership are separate work. This change does not isolate one recruiter's data
+from another authenticated recruiter's data or change database schemas/RLS.
+
+Authentication tests generate synthetic ES256 keys and mock the JWKS HTTP
+transport. Existing business regression tests explicitly override the recruiter
+dependency. No live Supabase account or credentials are used by either suite.
+
 ## Tests
 
 ```powershell

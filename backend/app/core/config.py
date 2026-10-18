@@ -1,9 +1,11 @@
 from functools import lru_cache
+import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -17,6 +19,53 @@ class Settings(BaseSettings):
     )
 
     resume_data_dir: str = "resume_data"
+
+    supabase_url: str | None = None
+    supabase_jwt_audience: str = Field(default="authenticated", min_length=1)
+    cors_allowed_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("cors_allowed_origins", "resume_allowed_origins"),
+    )
+
+    @field_validator("supabase_url", mode="before")
+    @classmethod
+    def validate_supabase_url(cls, value: object) -> object:
+        if value is None or value == "":
+            return None
+        if not isinstance(value, str):
+            raise ValueError("SUPABASE_URL must be an HTTPS project URL.")
+        value = value.strip().rstrip("/")
+        if not value:
+            return None
+        url = urlsplit(value)
+        if (url.scheme != "https" or not url.hostname or url.username or url.password
+                or url.path or url.query or url.fragment):
+            raise ValueError("SUPABASE_URL must be an HTTPS project origin.")
+        return value
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def validate_cors_origins(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            value = value.strip()
+            value = json.loads(value) if value.startswith("[") else value.split(",")
+        if not isinstance(value, list) or any(not isinstance(origin, str) for origin in value):
+            raise ValueError("CORS origins must be a list of explicit HTTP(S) origins.")
+        origins = []
+        for origin in value:
+            origin = origin.strip()
+            if not origin:
+                continue
+            url = urlsplit(origin)
+            if (url.scheme not in {"http", "https"} or not url.hostname
+                    or "*" in origin or url.username or url.password
+                    or url.path or url.query or url.fragment):
+                raise ValueError("Configure explicit frontend origins without paths or wildcards.")
+            # Accessing port also validates malformed/non-numeric ports.
+            _ = url.port
+            if origin not in origins:
+                origins.append(origin)
+        return origins
 
     database_url: SecretStr | None = None
     database_pool_size: int = Field(default=5, ge=1)

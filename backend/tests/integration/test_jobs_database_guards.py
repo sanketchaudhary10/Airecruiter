@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 import asyncio
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,7 +45,7 @@ def database_client(
     get_settings.cache_clear()
     get_database.cache_clear()
     try:
-        with TestClient(app) as client:
+        with TestClient(authenticated_app(app)) as client:
             yield client
     finally:
         instance = get_database()

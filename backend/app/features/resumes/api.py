@@ -1,7 +1,6 @@
-"""Local upload API. Start on 127.0.0.1; add authentication before remote use."""
+"""Resume API with authenticated recruitment operations and public static metadata."""
 import os
 from datetime import date
-from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 from fastapi import FastAPI, APIRouter, Depends, Request, File, UploadFile, Query, HTTPException
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -12,6 +11,8 @@ from .models import ResumeRecord
 from .service import ingest, parse_document
 from .contracts import CandidateDocument, ParseResponse, candidate_document
 from .storage import LocalResumeStore, StoreBusy
+from app.core.auth import get_current_recruiter
+from app.core.cors import configure_cors
 
 
 async def check_body_size(request: Request):
@@ -29,6 +30,7 @@ async def check_body_size(request: Request):
 
 def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
     router=APIRouter(tags=['resumes'],dependencies=[Depends(check_body_size)])
+    protected=APIRouter(dependencies=[Depends(get_current_recruiter)])
     store=store if store is not None else LocalResumeStore(data_dir or os.environ.get('RESUME_DATA_DIR','resume_data'))
     @router.get(ui_path,response_class=HTMLResponse,include_in_schema=False)
     def home():
@@ -38,7 +40,7 @@ def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
     def health():
         return {'status':'ok','parser_version':PARSER_VERSION,'mode':'local_only'}
 
-    @router.post('/resumes',response_model=ResumeRecord,status_code=201)
+    @protected.post('/resumes',response_model=ResumeRecord,status_code=201)
     async def upload(file: UploadFile=File(...),default_region: str=Query('US',min_length=2,max_length=2),
                      ocr: bool=False,reparse: bool=False):
         try:
@@ -57,11 +59,11 @@ def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
         finally:
             await file.close()
 
-    @router.get('/resumes')
+    @protected.get('/resumes')
     def list_resumes(offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
         return store.list(offset,limit)
 
-    @router.get('/resumes/{resume_id}',response_model=ResumeRecord)
+    @protected.get('/resumes/{resume_id}',response_model=ResumeRecord)
     def get_resume(resume_id: str):
         try:
             record=store.get(resume_id)
@@ -75,7 +77,7 @@ def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
     def schema():
         return ResumeRecord.model_json_schema()
 
-    @router.post('/api/v1/parse',response_model=ParseResponse)
+    @protected.post('/api/v1/parse',response_model=ParseResponse)
     async def parse_upload(file: UploadFile=File(...), persist: bool=False,
                            reparse: bool=False, ocr: bool=False,
                            default_region: str=Query('US',min_length=2,max_length=2),
@@ -105,15 +107,15 @@ def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
         finally:
             await file.close()
 
-    @router.get('/api/v1/resumes')
+    @protected.get('/api/v1/resumes')
     def application_list(offset: int=Query(0,ge=0),limit: int=Query(50,ge=1,le=200)):
         return store.list(offset,limit)
 
-    @router.get('/api/v1/resumes/{resume_id}',response_model=CandidateDocument)
+    @protected.get('/api/v1/resumes/{resume_id}',response_model=CandidateDocument)
     def application_record(resume_id: str):
         return candidate_document(get_resume(resume_id))
 
-    @router.get('/api/v1/resumes/{resume_id}/diagnostics',response_model=ResumeRecord)
+    @protected.get('/api/v1/resumes/{resume_id}/diagnostics',response_model=ResumeRecord)
     def diagnostics(resume_id: str):
         return get_resume(resume_id)
 
@@ -121,6 +123,7 @@ def create_router(data_dir=None, *, store=None, ui_path='/resumes/ui'):
     def application_schema():
         return CandidateDocument.model_json_schema()
 
+    router.include_router(protected)
     return router
 
 
@@ -129,11 +132,7 @@ def create_app(data_dir=None, *, store=None, allowed_origins=None):
     app=FastAPI(title='Local Resume Parser',version=PARSER_VERSION,redoc_url=None)
     store=store if store is not None else LocalResumeStore(data_dir or os.environ.get('RESUME_DATA_DIR','resume_data'))
     app.state.store=store
-    origins=allowed_origins if allowed_origins is not None else [x.strip() for x in os.environ.get('RESUME_ALLOWED_ORIGINS','').split(',') if x.strip()]
-    if '*' in origins:
-        raise ValueError('Configure explicit frontend origins, not a wildcard.')
-    if origins:
-        app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=False)
+    configure_cors(app, allowed_origins)
     app.include_router(create_router(store=store,ui_path='/'))
     @app.get('/health')
     def health():

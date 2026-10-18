@@ -1,30 +1,16 @@
 """Backend-only candidate/resume persistence endpoints, separate from the local UI."""
-from secrets import compare_digest
 from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.concurrency import run_in_threadpool
 from app.core.config import get_settings
+from app.core.auth import get_current_recruiter
 from app.integrations.database import get_database
 from .api import check_body_size
 from .documents import DocumentError, MAX_BYTES
 from .service import parse_document
 from .storage import LocalResumeStore, StoreBusy
 from .repository import PostgresResumeRepository, ResumeDatabaseUnavailable, candidate_email
-from .database_settings import ResumeDatabaseSettings
 from .database_contracts import DatabaseUploadResponse, SavedResume, SavedCandidate
-
-bearer = HTTPBearer(auto_error=False)
-
-
-def require_resume_token(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
-    configured = ResumeDatabaseSettings().resume_api_token
-    token = configured.get_secret_value() if configured else ''
-    if not token.strip():
-        raise HTTPException(503, 'Configure RESUME_API_TOKEN before using database resume endpoints.')
-    if credentials is None or not compare_digest(credentials.credentials.encode(), token.encode()):
-        raise HTTPException(401, 'Invalid resume API token.', headers={'WWW-Authenticate': 'Bearer'})
-
 
 def get_resume_repository():
     database = get_database()
@@ -35,7 +21,7 @@ def get_resume_repository():
 
 def create_database_router(*, store=None):
     router = APIRouter(prefix='/api/v1/database', tags=['candidate database'],
-                       dependencies=[Depends(require_resume_token), Depends(check_body_size)])
+                       dependencies=[Depends(get_current_recruiter), Depends(check_body_size)])
     store = store if store is not None else LocalResumeStore(get_settings().resume_data_dir)
 
     def save_local(record, data):

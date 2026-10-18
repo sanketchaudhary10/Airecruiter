@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 import asyncio
 import socket
 from datetime import datetime
@@ -52,7 +53,7 @@ def test_api_parse_save_retrieve_with_mocked_ai(
         app.dependency_overrides, get_job_repository,
         lambda: PostgresJobRepository(database.sessions),
     )
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         parsed = client.post("/ai-parser", json=raw_input)
         assert parsed.status_code == 200
         # Parsing is independent of persistence and must not write a job.
@@ -126,7 +127,7 @@ def test_api_real_save_and_retrieve(
     monkeypatch.setenv("DATABASE_URL", database.engine.url.render_as_string(hide_password=False))
     get_settings.cache_clear()
     get_database.cache_clear()
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.post("/save-jd-db", json=payload.model_dump(mode="json"))
         assert response.status_code == 201
         saved = response.json()
@@ -147,7 +148,7 @@ def test_api_validation_does_not_write(
     get_database.cache_clear()
     invalid = payload.model_dump(mode="json")
     invalid["job"]["requirements"]["experience"] = {"min_years": 5, "max_years": 2}
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         assert client.post("/save-jd-db", json=invalid).status_code == 422
     with database.engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(jobs)) == 0
@@ -167,7 +168,7 @@ def test_api_connection_failure_is_sanitized(
         monkeypatch.setenv("DATABASE_CONNECT_TIMEOUT", "1")
         get_settings.cache_clear()
         get_database.cache_clear()
-        with TestClient(app) as client:
+        with TestClient(authenticated_app(app)) as client:
             for response in (
                 client.post("/save-jd-db", json=payload.model_dump(mode="json")),
                 client.get(f"/jobs/{uuid4()}"),
