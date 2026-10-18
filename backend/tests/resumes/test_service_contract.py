@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from auth_helpers import authenticated_app
 from fastapi.testclient import TestClient
 from app.features.resumes.api import create_app
 from app.features.resumes.service import parse_document, ingest
@@ -27,7 +28,7 @@ class ServiceContractTests(unittest.TestCase):
     def test_application_end_to_end_and_local_ui(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)/'data'
-            client=TestClient(create_app(root))
+            client=TestClient(authenticated_app(create_app(root)))
             files={'file':('resume.txt',SAMPLE,'text/plain')}
             response=client.post('/api/v1/parse',files=files)
             self.assertEqual(response.status_code,200,response.text)
@@ -50,7 +51,7 @@ class ServiceContractTests(unittest.TestCase):
 
     def test_errors_and_explicit_cors(self):
         with tempfile.TemporaryDirectory() as directory:
-            client=TestClient(create_app(directory,allowed_origins=['http://localhost:3000']))
+            client=TestClient(authenticated_app(create_app(directory,allowed_origins=['http://localhost:3000'])))
             response=client.post('/api/v1/parse',files={'file':('resume.exe',b'bad')})
             self.assertEqual(response.status_code,422)
             self.assertEqual(response.json()['detail']['code'],'unsupported_format')

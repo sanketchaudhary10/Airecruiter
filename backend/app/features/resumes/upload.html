@@ -13,6 +13,8 @@ small{color:#526079}a{color:#203c71}details{margin-top:18px}
 <main>
 <h1>Local resume parser</h1>
 <p>Upload a resume to extract a JSON record on this computer. No resume text is sent to an external service. Review extracted values before using them for matching.</p>
+<label>Supabase access token<br><input id="access-token" type="password" autocomplete="off" spellcheck="false"></label>
+<small>Use an access token from your signed-in account. It stays on this page and is sent only with API requests.</small>
 <form id="upload">
 <label>Resume file (PDF, DOCX or TXT; up to 10 MB)<br><input id="file" type="file" accept=".pdf,.docx,.txt" required></label>
 <label><input id="ocr" type="checkbox"> Use local OCR for scanned PDF pages <small>(requires optional Tesseract setup)</small></label>
@@ -22,11 +24,26 @@ small{color:#526079}a{color:#203c71}details{margin-top:18px}
 <p id="status" role="status" aria-live="polite"></p>
 <div id="summary"></div>
 <details id="result" hidden><summary>View saved JSON</summary><pre id="json"></pre><a id="download">Download JSON</a></details>
-<p><a href="/resumes">List saved records</a> &nbsp; <a href="/schema">JSON schema</a></p>
+<p><button id="list" type="button">List saved records</button> &nbsp; <a href="/schema">JSON schema</a></p>
+<pre id="listing" hidden></pre>
 <small>The default phone region is US. This is not used to infer candidate residence. Job dates are interpreted at month precision, and unknown fields remain empty.</small>
 </main>
 <script>
 let downloadUrl;
+function authHeaders(){
+ const token=document.querySelector('#access-token').value.trim();
+ if(!token)throw new Error('Enter your Supabase access token.');
+ return {Authorization:'Bearer '+token};
+}
+document.querySelector('#list').addEventListener('click',async()=>{
+ const status=document.querySelector('#status'); const listing=document.querySelector('#listing');
+ listing.hidden=true;listing.textContent='';
+ try{
+  const response=await fetch('/resumes',{headers:authHeaders()}); const result=await response.json();
+  if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:JSON.stringify(result.detail));
+  listing.textContent=JSON.stringify(result,null,2);listing.hidden=false;status.textContent='Loaded saved records.';
+ }catch(error){status.textContent='Could not load records: '+error.message;}
+});
 document.querySelector('#upload').addEventListener('submit',async event=>{
  event.preventDefault(); const button=document.querySelector('#submit'); const status=document.querySelector('#status');
  const summary=document.querySelector('#summary');summary.replaceChildren();document.querySelector('#result').hidden=true;
@@ -36,7 +53,7 @@ document.querySelector('#upload').addEventListener('submit',async event=>{
  try{
   const data=new FormData();data.append('file',file);
   const params=new URLSearchParams({ocr:document.querySelector('#ocr').checked,reparse:document.querySelector('#reparse').checked});
-  const response=await fetch('/resumes?'+params,{method:'POST',body:data}); const result=await response.json();
+  const response=await fetch('/resumes?'+params,{method:'POST',body:data,headers:authHeaders()}); const result=await response.json();
   if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:JSON.stringify(result.detail));
   status.textContent=(response.status===201?'Saved new resume. ':document.querySelector('#reparse').checked?'Reparsed and saved resume. ':'Loaded saved resume. ')+ 'Status: '+result.parsing.status.replaceAll('_',' ')+'. Parser '+result.parsing.parser_version+'.';
   const p=document.createElement('p');p.textContent=(result.candidate.full_name||'Name not identified')+' · '+result.experience.length+' work-history records · '+(result.research_experience||[]).length+' research records · '+(result.leadership_experience||[]).length+' leadership records · '+(result.activities||[]).length+' activity records · '+(result.project_records||[]).length+' projects · '+result.skills.length+' skill mentions';summary.append(p);

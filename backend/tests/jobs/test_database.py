@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 import asyncio
 import ast
 from io import StringIO
@@ -101,7 +102,7 @@ def test_repository_translates_database_errors(
 
 
 def test_get_without_configured_database() -> None:
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.get(f"/jobs/{uuid4()}")
         assert response.status_code == 503
         assert client.get("/jobs/not-a-uuid").status_code == 422
@@ -118,7 +119,7 @@ def test_get_repository_failures(
     repository = AsyncMock(spec=JobRepository)
     repository.get_by_id.side_effect = error
     monkeypatch.setitem(app.dependency_overrides, get_job_repository, lambda: repository)
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.get(f"/jobs/{uuid4()}")
     assert response.status_code == expected_status
     assert "private" not in response.text
@@ -132,7 +133,7 @@ def test_get_success_and_missing_job(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     repository.get_by_id.return_value = saved
     monkeypatch.setitem(app.dependency_overrides, get_job_repository, lambda: repository)
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         response = client.get(f"/jobs/{saved.id}")
         assert response.status_code == 200
         assert response.json() == saved.model_dump(mode="json")

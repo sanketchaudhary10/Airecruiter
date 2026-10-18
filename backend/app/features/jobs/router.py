@@ -26,8 +26,9 @@ from app.features.jobs.repository import (
 )
 from app.features.jobs.save_service import JobSaveService
 from app.integrations.database import get_database
+from app.core.auth import get_current_recruiter
 
-router = APIRouter(tags=["jobs"])
+router = APIRouter(tags=["jobs"], dependencies=[Depends(get_current_recruiter)])
 
 def get_jd_parser_service() -> JDParserService:
     return JDParserService(get_job_ai_provider())

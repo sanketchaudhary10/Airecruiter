@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from docx import Document
+from auth_helpers import authenticated_app
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, DecodedStreamObject
@@ -184,7 +185,7 @@ class StoreAndApiTests(unittest.TestCase):
 
     def test_upload_get_list_and_invalid_file(self):
         with tempfile.TemporaryDirectory() as directory:
-            client=TestClient(create_app(directory))
+            client=TestClient(authenticated_app(create_app(directory)))
             self.assertEqual(client.get('/').status_code,200)
             self.assertIn('Upload',client.get('/').text)
             self.assertEqual(client.get('/health').json()['mode'],'local_only')

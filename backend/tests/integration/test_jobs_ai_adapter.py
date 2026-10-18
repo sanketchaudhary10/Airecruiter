@@ -1,3 +1,4 @@
+from auth_helpers import authenticated_app
 import json
 
 import httpx
@@ -46,7 +47,7 @@ def test_http_adapter_parse_save_retrieve(
         app.dependency_overrides, get_job_repository,
         lambda: PostgresJobRepository(database.sessions),
     )
-    with TestClient(app) as client:
+    with TestClient(authenticated_app(app)) as client:
         parsed = client.post("/ai-parser", json=raw_input)
         assert parsed.status_code == 200
         saved = client.post("/save-jd-db", json=parsed.json())
