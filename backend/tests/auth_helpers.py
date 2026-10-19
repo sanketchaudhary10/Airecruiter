@@ -8,9 +8,11 @@ from fastapi import FastAPI
 
 from app.core.auth import CurrentRecruiter, get_current_recruiter
 
+TEST_OWNER = UUID("12345678-1234-4234-8234-123456789abc")
 
-def authenticated_app(app: FastAPI) -> FastAPI:
+
+def authenticated_app(app: FastAPI, owner_id: UUID = TEST_OWNER) -> FastAPI:
     app.dependency_overrides[get_current_recruiter] = lambda: CurrentRecruiter(
-        id=UUID("12345678-1234-4234-8234-123456789abc"), email="recruiter@example.com",
+        id=owner_id, email="recruiter@example.com",
     )
     return app
