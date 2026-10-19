@@ -92,8 +92,13 @@ def migration_config() -> Config:
 
 
 @pytest.fixture
+def job_schema_revision() -> str:
+    return "head"
+
+
+@pytest.fixture
 def database(
-    postgres_cluster: URL, migration_config: Config,
+    postgres_cluster: URL, migration_config: Config, job_schema_revision: str,
 ) -> Iterator[Database]:
     # Only this fixture's newly initialized cluster is ever a migration target.
     name = f"job1_test_{uuid4().hex}"
@@ -107,7 +112,7 @@ def database(
     try:
         with instance.engine.begin() as connection:
             migration_config.attributes["connection"] = connection
-            command.upgrade(migration_config, "head")
+            command.upgrade(migration_config, job_schema_revision)
         yield instance
     finally:
         migration_config.attributes.pop("connection", None)

@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     database_max_overflow: int = Field(default=10, ge=0)
     database_pool_timeout: float = Field(default=10, gt=0, allow_inf_nan=False)
     database_connect_timeout: int = Field(default=5, ge=1)
+    database_statement_timeout_ms: int = Field(default=30_000, ge=1, le=2_147_483_647)
+    database_lock_timeout_ms: int = Field(default=5_000, ge=1, le=2_147_483_647)
 
     ai_provider: Literal["unconfigured", "openai"] = "unconfigured"
     ai_model: str | None = None

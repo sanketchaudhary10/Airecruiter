@@ -26,18 +26,18 @@ from app.features.jobs.repository import (
 )
 from app.features.jobs.save_service import JobSaveService
 from app.integrations.database import get_database
-from app.core.auth import get_current_recruiter
+from app.core.auth import Recruiter, get_current_recruiter
 
 router = APIRouter(tags=["jobs"], dependencies=[Depends(get_current_recruiter)])
 
 def get_jd_parser_service() -> JDParserService:
     return JDParserService(get_job_ai_provider())
 
-def get_job_repository() -> JobRepository:
+def get_job_repository(recruiter: Recruiter) -> JobRepository:
     database = get_database()
     if database is None:
         return UnconfiguredJobRepository()
-    return PostgresJobRepository(database.sessions)
+    return PostgresJobRepository(database.sessions, recruiter.id)
 
 
 def get_job_save_service(

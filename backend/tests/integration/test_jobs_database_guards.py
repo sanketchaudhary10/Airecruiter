@@ -1,4 +1,4 @@
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 import asyncio
 from collections.abc import Iterator
 from pathlib import Path
@@ -58,7 +58,7 @@ def database_client(
 def test_concurrent_saves_have_isolated_sessions(
     database: Database, request_data: SaveJDRequest,
 ) -> None:
-    repository = PostgresJobRepository(database.sessions)
+    repository = PostgresJobRepository(database.sessions, TEST_OWNER)
     requests = [request_data.model_copy(deep=True) for _ in range(6)]
     for index, request in enumerate(requests):
         request.job.title = f"Python Developer {index}"
@@ -79,7 +79,7 @@ def test_concurrent_saves_have_isolated_sessions(
 def test_failure_at_commit_boundary_never_returns_or_persists_a_record(
     database: Database, request_data: SaveJDRequest,
 ) -> None:
-    repository = PostgresJobRepository(database.sessions)
+    repository = PostgresJobRepository(database.sessions, TEST_OWNER)
 
     def fail_before_commit(session: Session) -> None:
         session.execute(text("SELECT 1 / 0"))
@@ -121,7 +121,7 @@ def test_pool_exhaustion_returns_503_and_recovers(
 def test_corrupt_stored_record_returns_sanitized_500_and_releases_session(
     database: Database, database_client: TestClient, request_data: SaveJDRequest,
 ) -> None:
-    saved = asyncio.run(PostgresJobRepository(database.sessions).save(request_data))
+    saved = asyncio.run(PostgresJobRepository(database.sessions, TEST_OWNER).save(request_data))
     with database.engine.begin() as connection:
         connection.execute(jobs.update().where(jobs.c.id == saved.id).values(
             skillset={"private_invalid_field": "diagnostic"}
@@ -200,7 +200,7 @@ def test_online_migration_uses_only_explicit_local_url(
     command.upgrade(migration_config, "head")
     with database.engine.connect() as connection:
         assert compare_metadata(MigrationContext.configure(connection), metadata) == []
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_jobs"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_jobs_owner"
 
 
 def test_verified_manual_table_can_be_stamped_without_losing_data(
@@ -211,14 +211,27 @@ def test_verified_manual_table_can_be_stamped_without_losing_data(
         jobs.drop(connection)
         connection.execute(text("DROP TABLE alembic_version"))
         connection.execute(text(original.read_text(encoding="utf-8")))
-        context = MigrationContext.configure(connection, opts={"compare_server_default": True})
-        assert compare_metadata(context, metadata) == []
+        assert {c["name"] for c in inspect(connection).get_columns("jobs")} == set(jobs.c.keys()) - {"owner_id"}
         checks = {check["name"] for check in inspect(connection).get_check_constraints("jobs")}
         assert checks == {constraint.name for constraint in jobs.constraints if constraint.name}
-    repository = PostgresJobRepository(database.sessions)
-    saved = asyncio.run(repository.save(request_data))
+        # Retain a genuine pre-ownership row through stamping and both upgrades.
+        legacy_id = uuid4()
+        connection.execute(jobs.insert().values(
+            id=legacy_id, skillset={}, requirements={}, linkedin_post="Legacy hiring post",
+            raw_input={"skills": ["Python"]},
+        ))
+        legacy = dict(connection.execute(text("SELECT * FROM jobs WHERE id=:id"),
+                                         {"id": legacy_id}).mappings().one())
     with database.engine.begin() as connection:
         migration_config.attributes["connection"] = connection
         command.stamp(migration_config, "0001_jobs")
         command.upgrade(migration_config, "head")
+        current = dict(connection.execute(text("SELECT * FROM jobs WHERE id=:id"),
+                                          {"id": legacy_id}).mappings().one())
+        assert current.pop("owner_id") is None
+        assert current == legacy
+        assert compare_metadata(MigrationContext.configure(connection), metadata) == []
+    repository = PostgresJobRepository(database.sessions, TEST_OWNER)
+    assert asyncio.run(repository.get_by_id(legacy_id)) is None
+    saved = asyncio.run(repository.save(request_data))
     assert asyncio.run(repository.get_by_id(saved.id)) == saved

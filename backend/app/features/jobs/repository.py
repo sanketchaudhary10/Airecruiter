@@ -47,8 +47,11 @@ class UnconfiguredJobRepository:
 
 
 class PostgresJobRepository:
-    def __init__(self, sessions: sessionmaker[Session]) -> None:
+    def __init__(self, sessions: sessionmaker[Session], owner_id: UUID) -> None:
+        if not isinstance(owner_id, UUID):
+            raise ValueError("A verified recruiter UUID is required.")
         self._sessions = sessions
+        self._owner_id = owner_id
 
     async def save(self, request: SaveJDRequest) -> SavedJobResponse:
         return await run_in_threadpool(self._save, request)
@@ -60,6 +63,7 @@ class PostgresJobRepository:
         values = request.job.model_dump(mode="json")
         values.update(
             id=uuid4(),
+            owner_id=self._owner_id,
             linkedin_post=request.linkedin_post,
             raw_input=request.raw_input.model_dump(mode="json"),
             s3_key=request.s3_key,
@@ -80,7 +84,7 @@ class PostgresJobRepository:
         try:
             with self._sessions() as session:
                 row = session.execute(
-                    select(jobs).where(jobs.c.id == job_id)
+                    select(jobs).where(jobs.c.id == job_id, jobs.c.owner_id == self._owner_id)
                 ).mappings().one_or_none()
                 return None if row is None else _saved_response(row)
         except (OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError) as exc:

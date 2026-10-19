@@ -26,7 +26,7 @@ def migrate_resume_tables(database):
 def test_resume_migrations_leave_jobs_intact(database):
     config = Config(str(Path(__file__).resolve().parents[2] / 'resume-alembic.ini'))
     with database.engine.begin() as connection:
-        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0001_jobs'
+        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0002_jobs_owner'
         config.attributes['connection'] = connection
         command.downgrade(config, 'base')
         assert connection.scalar(text("SELECT to_regclass('jobs')")) == 'jobs'
