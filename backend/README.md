@@ -17,6 +17,23 @@ Sessions are per operation, transactions commit before returning saved jobs,
 and connections are released on application shutdown. Blocking database work
 runs in worker threads.
 
+Configure database execution timeouts in the ignored `.env` (values are integer
+milliseconds):
+
+```dotenv
+DATABASE_STATEMENT_TIMEOUT_MS=30000
+DATABASE_LOCK_TIMEOUT_MS=5000
+```
+
+These defaults limit each statement to 30 seconds and each lock wait to 5 seconds.
+Both accept integers from 1 through 2147483647; zero does not disable a timeout.
+Normally keep the lock timeout below the statement timeout so lock waits fail
+first. The engine reapplies transaction-local settings on every transaction;
+they reset on commit/rollback rather than persisting on pooled sessions. The
+configured direct PostgreSQL connection does not need startup options or server
+configuration changes. Restart the backend after changing these values. Job
+timeout failures return a sanitized 503 and the failed transaction is rolled back.
+
 ## Migrations
 
 The Alembic baseline reproduces `migrations/001_create_jobs.sql` without
