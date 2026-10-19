@@ -170,6 +170,14 @@ def test_every_recruiter_route_requires_authentication(api, credentials):
     paths = api.get("/openapi.json").json()["paths"]
     protected_count = 0
     for route_path, operations in paths.items():
+        if route_path == "/ready":
+            # Public readiness is unavailable when the test database is unconfigured.
+            assert not operations["get"].get("security")
+            response = api.get(route_path)
+            assert response.status_code == 503
+            assert response.json() == {"detail": "Service is not ready."}
+            credentials.opener.open.assert_not_called()
+            continue
         if route_path in public:
             assert api.get(route_path).status_code == 200
             continue
