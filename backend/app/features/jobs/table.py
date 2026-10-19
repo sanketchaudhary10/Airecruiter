@@ -16,6 +16,7 @@ jobs = Table(
     "jobs",
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("owner_id", UUID(as_uuid=True), nullable=True, index=True),
     Column("title", Text),
     Column("skillset", JSONB, nullable=False),
     Column("requirements", JSONB, nullable=False),

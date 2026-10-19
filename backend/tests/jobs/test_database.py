@@ -1,4 +1,4 @@
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 import asyncio
 import ast
 from io import StringIO
@@ -88,7 +88,7 @@ def test_repository_translates_database_errors(
     error: Exception, expected: type[Exception], operation: str
 ) -> None:
     sessions = MagicMock(side_effect=error)
-    repository = PostgresJobRepository(sessions)
+    repository = PostgresJobRepository(sessions, TEST_OWNER)
     request = SaveJDRequest.model_validate({
         "job": {},
         "linkedin_post": "Hiring developers.",

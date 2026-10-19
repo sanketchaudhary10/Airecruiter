@@ -1,4 +1,4 @@
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 import json
 
 import httpx
@@ -45,7 +45,7 @@ def test_http_adapter_parse_save_retrieve(
     monkeypatch.setattr("app.features.jobs.router.get_job_ai_provider", lambda: provider)
     monkeypatch.setitem(
         app.dependency_overrides, get_job_repository,
-        lambda: PostgresJobRepository(database.sessions),
+        lambda: PostgresJobRepository(database.sessions, TEST_OWNER),
     )
     with TestClient(authenticated_app(app)) as client:
         parsed = client.post("/ai-parser", json=raw_input)
