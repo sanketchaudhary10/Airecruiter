@@ -1,4 +1,5 @@
 from pydantic import TypeAdapter, ValidationError
+from app.features.jobs.grounding import validate_post
 
 from app.features.jobs.schemas import NonEmptyText, StructuredJob
 from app.integrations.ai_provider import (
@@ -26,8 +27,10 @@ class LinkedInPostService:
             ) from exc
 
         try:
-            return _post_text_adapter.validate_python(post, strict=True)
-        except ValidationError as exc:
+            post = _post_text_adapter.validate_python(post, strict=True)
+            validate_post(post, job)
+            return post
+        except (ValidationError, ValueError) as exc:
             raise InvalidAIResponseError(
                 "The AI provider returned invalid LinkedIn post content."
             ) from exc

@@ -1,5 +1,5 @@
 """Resume routes coexist with the shared JD API without cloud access."""
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 from fastapi.testclient import TestClient
 from app.main import create_app
 from app.features.resumes.storage import LocalResumeStore
@@ -43,6 +43,6 @@ def test_configured_resume_directory(monkeypatch, tmp_path):
         with TestClient(authenticated_app(create_app())) as client:
             response=client.post('/api/v1/parse?persist=true',files={'file':('example.txt',SAMPLE)})
             assert response.status_code==201
-            assert (root/'resumes'/(response.json()['document']['id']+'.json')).is_file()
+            assert (root/str(TEST_OWNER)/'resumes'/(response.json()['document']['id']+'.json')).is_file()
     finally:
         get_settings.cache_clear()

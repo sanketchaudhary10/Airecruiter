@@ -11,6 +11,7 @@ from .models import ResumeRecord
 
 class ResumeStore(Protocol):
     """Implement this boundary for a future database/object-storage adapter."""
+    def for_owner(self, owner_id: uuid.UUID) -> 'ResumeStore': ...
     def lock(self, record_id: str) -> ContextManager: ...
     def get(self, record_id: str) -> ResumeRecord | None: ...
     def save(self, record: ResumeRecord, original: bytes) -> None: ...
@@ -51,6 +52,12 @@ class LocalResumeStore:
         self.documents=self.root/'resumes'
         self.originals=self.root/'originals'
 
+    def for_owner(self, owner_id: uuid.UUID) -> 'LocalResumeStore':
+        """API namespace only; never fall back to the unassigned legacy collection."""
+        if not isinstance(owner_id, uuid.UUID):
+            raise ValueError('A verified recruiter UUID is required.')
+        return LocalResumeStore(self.root / str(owner_id))
+
     @contextmanager
     def lock(self, record_id):
         valid_id(record_id)
@@ -79,8 +86,12 @@ class LocalResumeStore:
         # Original name is metadata only, never a path component.
         suffix='.'+record.source.format
         original_path=self.originals/(record.id+suffix)
-        record.source.stored_path=f'originals/{record.id}{suffix}'
-        write_atomic(original_path,original)
+        record.source.stored_path=''
+        # POC policy: retain extracted JSON, never an original PDF. Existing
+        # non-PDF storage and future object-storage references remain intact.
+        if record.source.format != 'pdf':
+            record.source.stored_path=f'originals/{record.id}{suffix}'
+            write_atomic(original_path,original)
         write_atomic(self.documents/(record.id+'.json'),record.model_dump_json(indent=2).encode('utf-8'))
 
     def list(self, offset=0, limit=50):

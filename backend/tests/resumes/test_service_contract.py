@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 from fastapi.testclient import TestClient
 from app.features.resumes.api import create_app
 from app.features.resumes.service import parse_document, ingest
@@ -43,7 +43,7 @@ class ServiceContractTests(unittest.TestCase):
             self.assertEqual(client.get('/api/v1/resumes').json()['total'],1)
             self.assertEqual(client.post('/api/v1/parse?persist=true',files=files).status_code,200)
             self.assertEqual(client.post('/api/v1/parse?persist=true&reparse=true',files=files).status_code,200)
-            self.assertEqual(len(list((root/'history'/rid).glob('*.json'))),1)
+            self.assertEqual(len(list((root/str(TEST_OWNER)/'history'/rid).glob('*.json'))),1)
             self.assertEqual(client.get('/').status_code,200)
             self.assertEqual(client.get('/docs').status_code,200)
             self.assertIn('CandidateDocument',client.get('/openapi.json').json()['components']['schemas'])

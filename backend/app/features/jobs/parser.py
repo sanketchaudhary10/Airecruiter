@@ -1,4 +1,5 @@
 from pydantic import ValidationError
+from app.features.jobs.grounding import validate_extraction, record_missing_information
 
 from app.features.jobs.linkedin_post import LinkedInPostService
 from app.features.jobs.schemas import (
@@ -35,7 +36,9 @@ class JDParserService:
 
         try:
             job = StructuredJob.model_validate(extracted, strict=True)
-        except ValidationError as exc:
+            validate_extraction(job, raw_input)
+            record_missing_information(job)
+        except (ValidationError, ValueError) as exc:
             raise InvalidAIResponseError(
                 "The AI provider returned invalid job fields."
             ) from exc

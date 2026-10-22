@@ -51,13 +51,14 @@ def test_evaluation_exercises_adapter_with_all_reference_cases() -> None:
         assert result["result"]["raw_input"]["raw_jd"] == case["input"].get("raw_jd")
 
 
-def test_evaluation_reports_schema_valid_inventions() -> None:
+def test_evaluation_rejects_schema_valid_inventions() -> None:
     provider = AsyncMock(spec=JobAIProvider)
     provider.extract_job.return_value = {"title": "Developer", "company": "Invented"}
     provider.generate_linkedin_post.return_value = CASES[0]["post"]
     results = asyncio.run(evaluate_cases(CASES[:1], provider))
-    assert results[0]["status"] == "needs_review"
-    assert "job.company" in results[0]["issues"]
+    assert results[0]["status"] == "error"
+    assert results[0]["error"] == "InvalidAIResponseError"
+    provider.generate_linkedin_post.assert_not_awaited()
 
 
 def test_evaluation_stops_after_unavailable_provider() -> None:

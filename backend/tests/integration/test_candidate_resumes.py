@@ -1,4 +1,4 @@
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 import pytest
@@ -35,7 +35,7 @@ def test_resume_migrations_leave_jobs_intact(database):
 
 
 def test_versions_deduplication_and_complete_storage(database):
-    repo = PostgresResumeRepository(database.sessions)
+    repo = PostgresResumeRepository(database.sessions, TEST_OWNER)
     first = parse_document(SAMPLE, 'one.txt')
     row, created = repo.save(first, 'jordan@example.com')
     assert created
@@ -57,7 +57,7 @@ def test_versions_deduplication_and_complete_storage(database):
 
 
 def test_concurrent_retries_create_one_candidate_and_resume(database):
-    repo = PostgresResumeRepository(database.sessions)
+    repo = PostgresResumeRepository(database.sessions, TEST_OWNER)
     record = parse_document(SAMPLE, 'resume.txt')
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda _: repo.save(record, 'jordan@example.com'), range(4)))
@@ -71,7 +71,7 @@ def test_failed_resume_insert_rolls_back_candidate(database):
     record = parse_document(SAMPLE, 'resume.txt')
     record.source.sha256 = 'invalid'
     with pytest.raises(ResumeDatabaseUnavailable):
-        PostgresResumeRepository(database.sessions).save(record, 'jordan@example.com')
+        PostgresResumeRepository(database.sessions, TEST_OWNER).save(record, 'jordan@example.com')
     with database.engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(candidates)) == 0
 
@@ -93,7 +93,7 @@ def test_upload_duplicate_update_retrieve_and_original_preservation(database, tm
     from app.features.resumes.storage import LocalResumeStore
     store = LocalResumeStore(tmp_path)
     app = create_app(resume_store=store)
-    app.dependency_overrides[get_resume_repository] = lambda: PostgresResumeRepository(database.sessions)
+    app.dependency_overrides[get_resume_repository] = lambda: PostgresResumeRepository(database.sessions, TEST_OWNER)
     with TestClient(authenticated_app(app)) as client:
         def upload(data):
             return client.post('/api/v1/database/resumes',
@@ -103,11 +103,11 @@ def test_upload_duplicate_update_retrieve_and_original_preservation(database, tm
         saved = first.json()['resume']
         document = saved['document']
         assert first.json()['created'] is True
-        original = tmp_path / document['source']['stored_path']
-        local_json = tmp_path / 'resumes' / (document['id'] + '.json')
+        original = tmp_path / str(TEST_OWNER) / document['source']['stored_path']
+        local_json = tmp_path / str(TEST_OWNER) / 'resumes' / (document['id'] + '.json')
         snapshots = [(p, p.read_bytes(), p.stat().st_mtime_ns) for p in (original, local_json)]
         assert original.read_bytes() == SAMPLE
-        assert document == store.get(document['id']).model_dump(mode='json')
+        assert document == store.for_owner(TEST_OWNER).get(document['id']).model_dump(mode='json')
         duplicate = upload(SAMPLE)
         assert duplicate.status_code == 200
         assert duplicate.json() == {'created': False, 'resume': saved}
@@ -118,7 +118,7 @@ def test_upload_duplicate_update_retrieve_and_original_preservation(database, tm
         assert newer['candidate_id'] == saved['candidate_id']
         assert newer['id'] != saved['id']
         assert newer['file_sha256'] != saved['file_sha256']
-        assert (tmp_path / newer['document']['source']['stored_path']).read_bytes() == updated_bytes
+        assert (tmp_path / str(TEST_OWNER) / newer['document']['source']['stored_path']).read_bytes() == updated_bytes
         for p, contents, mtime in snapshots:
             assert p.read_bytes() == contents
             assert p.stat().st_mtime_ns == mtime
@@ -135,7 +135,7 @@ def test_schema_matches_models_and_rerunning_migration_is_noop(database):
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
     from app.features.resumes.tables import metadata
-    repo = PostgresResumeRepository(database.sessions)
+    repo = PostgresResumeRepository(database.sessions, TEST_OWNER)
     saved, _ = repo.save(parse_document(SAMPLE, 'resume.txt'), 'jordan@example.com')
     config = Config(str(Path(__file__).resolve().parents[2] / 'resume-alembic.ini'))
     with database.engine.begin() as connection:
@@ -176,7 +176,7 @@ def test_supabase_roles_have_no_table_permissions(database):
 
 def test_email_identity_limitations_are_explicit(database):
     from app.features.resumes.repository import candidate_email
-    repo = PostgresResumeRepository(database.sessions)
+    repo = PostgresResumeRepository(database.sessions, TEST_OWNER)
     record = parse_document(SAMPLE, 'resume.txt')
     email = candidate_email(record, ' JORDAN@EXAMPLE.COM ')
     first, _ = repo.save(record, email)

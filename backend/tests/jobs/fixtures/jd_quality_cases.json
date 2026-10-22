@@ -2,7 +2,7 @@
   {
     "id": "incomplete-jd",
     "input": {"raw_jd": "Hiring a developer."},
-    "expected_job": {"title": "Developer"},
+    "expected_job": {"title": "Developer", "requirements": {"missing_fields": ["company", "location", "skills", "experience", "qualifications", "responsibilities", "application_details"]}},
     "post": "We're hiring a Developer. Express your interest to learn more.",
     "post_contains": ["Developer"],
     "post_excludes": ["Remote", "degree", "years", "salary"]
@@ -10,7 +10,7 @@
   {
     "id": "skills-without-categories",
     "input": {"skills": ["Python", "PostgreSQL"]},
-    "expected_job": {"metadata": {"unclassified_skills": ["Python", "PostgreSQL"]}},
+    "expected_job": {"metadata": {"unclassified_skills": ["Python", "PostgreSQL"]}, "requirements": {"missing_fields": ["title", "company", "location", "experience", "qualifications", "responsibilities", "application_details"]}},
     "post": "Hiring for an opportunity involving Python and PostgreSQL. Express your interest.",
     "post_contains": ["Python", "PostgreSQL"],
     "post_excludes": ["Required", "mandatory", "Senior", "years"]
@@ -27,7 +27,7 @@
       "company": "Example Labs",
       "location": "Chicago (hybrid)",
       "skillset": {"required": ["Python", "SQL"], "preferred": ["FastAPI"]},
-      "requirements": {"experience": {"min_years": 2, "max_years": 5, "text": "2-5 years of backend experience"}}
+      "requirements": {"experience": {"min_years": 2, "max_years": 5, "text": "2-5 years of backend experience"}, "missing_fields": ["qualifications", "responsibilities", "application_details"]}
     },
     "post": "Example Labs is hiring a Backend Engineer in Chicago (hybrid).\nRequired: Python, SQL.\nPreferred: FastAPI.\nExperience: 2-5 years of backend experience.",
     "post_contains": ["Example Labs", "Chicago (hybrid)", "Required: Python, SQL", "Preferred: FastAPI", "2-5 years"],
@@ -39,7 +39,7 @@
     "expected_job": {
       "title": "Data Engineer",
       "skillset": {"preferred": ["Spark"]},
-      "requirements": {"experience": {"min_years": 3, "text": "At least 3 years of experience"}}
+      "requirements": {"experience": {"min_years": 3, "text": "At least 3 years of experience"}, "missing_fields": ["company", "location", "qualifications", "responsibilities", "application_details"]}
     },
     "post": "Hiring a Data Engineer.\nExperience: at least 3 years.\nPreferred: Spark.",
     "post_contains": ["at least 3 years", "Preferred: Spark"],
@@ -50,7 +50,7 @@
     "input": {"raw_jd": "QA Engineer. Up to 2 years of experience."},
     "expected_job": {
       "title": "QA Engineer",
-      "requirements": {"experience": {"max_years": 2, "text": "Up to 2 years of experience"}}
+      "requirements": {"experience": {"max_years": 2, "text": "Up to 2 years of experience"}, "missing_fields": ["company", "location", "skills", "qualifications", "responsibilities", "application_details"]}
     },
     "post": "Hiring a QA Engineer. Experience: up to 2 years. Express your interest.",
     "post_contains": ["QA Engineer", "up to 2 years"],
@@ -67,7 +67,8 @@
       "requirements": {
         "experience": {"min_years": 1.5, "max_years": 3, "text": "1.5-3 years of experience"},
         "qualifications": ["MSc in computer science"],
-        "other_requirements": ["Available for quarterly onsite meetings"]
+        "other_requirements": ["Available for quarterly onsite meetings"],
+        "missing_fields": ["company", "location", "skills", "responsibilities", "application_details"]
       }
     },
     "post": "Hiring a Research Engineer.\nExperience: 1.5-3 years.\nQualification: MSc in computer science.\nAvailable for quarterly onsite meetings.",
@@ -79,7 +80,7 @@
     "input": {"raw_jd": "Engineering Intern. No prior experience required."},
     "expected_job": {
       "title": "Engineering Intern",
-      "requirements": {"experience": {"min_years": 0, "text": "No prior experience required"}}
+      "requirements": {"experience": {"min_years": 0, "text": "No prior experience required"}, "missing_fields": ["company", "location", "skills", "qualifications", "responsibilities", "application_details"]}
     },
     "post": "Hiring an Engineering Intern. No prior experience required. Express your interest.",
     "post_contains": ["Engineering Intern", "No prior experience required"],

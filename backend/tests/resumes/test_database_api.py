@@ -1,4 +1,4 @@
-from auth_helpers import authenticated_app
+from auth_helpers import authenticated_app, TEST_OWNER
 from uuid import uuid4
 from unittest.mock import Mock
 from datetime import datetime, timezone
@@ -67,7 +67,7 @@ def test_database_errors_are_sanitized_and_not_found(client, tmp_path):
     response = client.post('/api/v1/database/resumes', files={'file': ('resume.txt', SAMPLE)})
     assert response.status_code == 503
     assert 'secret' not in response.text
-    originals = list((tmp_path / 'originals').iterdir())
+    originals = list((tmp_path / str(TEST_OWNER) / 'originals').iterdir())
     assert len(originals) == 1
     assert originals[0].read_bytes() == SAMPLE
     for resource in ['candidates', 'resumes']:
